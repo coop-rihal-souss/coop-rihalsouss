@@ -1,0 +1,13 @@
+INSTALLATION
+1. Créez une feuille Google Sheets vide, puis Extensions > Apps Script.
+2. Collez Code.gs, changez la valeur de CLE, enregistrez.
+3. Déployer > Nouveau déploiement > Application Web. Exécuter en tant que : Moi. Accès : Tout le monde. Copiez l'URL /exec.
+4. Ouvrez index.html (ou hébergez le dossier : GitHub Pages, Netlify...), saisissez l'URL et la clé.
+5. Paramètres > Importer : sélectionnez les CSV du dossier data (sauf utilisateurs.csv).
+
+LIMITES par rapport à la version Python
+- Une clé partagée remplace les comptes utilisateurs et les rôles.
+- Historique des actions, catégories et recherche non repris.
+- Coût de revient : coût moyen configuré, sinon prix d'achat (pas de moyenne des achats).
+- Facture PDF : via "Imprimer" du navigateur, mise en page simplifiée.
+- La clé donne accès à toutes les données : ne la partagez qu'avec des personnes de confiance.
