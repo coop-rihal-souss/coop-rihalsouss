@@ -65,6 +65,14 @@ function form(html, onOk) {
 const field = (k, v = '', type = 'text') => `<label>${k}<input name="${k}" type="${type}" value="${esc(v)}" ${type==='number'?'step="any" min="0"':''}></label>`;
 const select = (k, opts, v) => `<label>${k}<select name="${k}">${opts.map(([a,b]) => `<option value="${esc(a)}" ${a===v?'selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
 const cmdOpts = () => [['',''], ...D.commandes.map(o => [o.id, `${o.numero} — ${tiers(o)} — reste ${o.reste_a_payer}`])];
+const DROPDOWNS = {
+  unite: [['Pièce','Pièce'],['Kg','Kg'],['Tonne','Tonne'],['Litre','Litre'],['Mètre','Mètre'],['Carton','Carton']],
+  categorie: [['Alimentaire','Alimentaire'],['Boisson','Boisson'],['Hygiène','Hygiène'],['Matériel','Matériel'],['Transport','Transport'],['Autre','Autre']],
+  mode_paiement: [['Espèces','Espèces'],['Carte bancaire','Carte bancaire'],['Virement','Virement'],['Chèque','Chèque'],['Mobile Money','Mobile Money']],
+  actif: [['true','Actif'],['false','Inactif']],
+  archive: [['false','Disponible'],['true','Archivé']],
+  statut: [['Confirmée','Confirmée'],['En cours','En cours'],['Livrée','Livrée'],['Annulée','Annulée'],['Payée','Payée'],['Impayée','Impayée']]
+};
 
 // Fiches simples : clients, fournisseurs, produits, dépenses
 const AUTO = {clients:['code','CLI-'], fournisseurs:['code','FOU-'], produits:['reference','REF-'], depenses:['numero','DEP-']};
@@ -72,6 +80,7 @@ function edit(t, id) {
   const old = find(t, id), [f, p] = AUTO[t];
   const cols = S[t].filter(c => !['id', f, 'stock_actuel'].includes(c));
   form(cols.map(c => c === 'commande_id' ? select(c, cmdOpts(), old[c]) :
+    DROPDOWNS[c] ? select(c, DROPDOWNS[c], old[c] || (c === 'actif' ? 'true' : c === 'archive' ? 'false' : '')) :
     field(c, old[c] ?? (c.startsWith('date') ? today() : c === 'actif' ? 'true' : c === 'archive' ? 'false' : ''),
       c.startsWith('date') ? 'date' : /prix|montant|stock|cout|marge/.test(c) ? 'number' : 'text')).join(''), v => {
     if (t === 'depenses' && n(v.montant) <= 0) throw Error('Montant invalide');
@@ -125,7 +134,7 @@ function order(id) {
   form(select('type', [['Vente client','Vente client'],['Achat fournisseur','Achat fournisseur']], o.type)
     + select('client_id', [['',''], ...D.clients.map(c => [c.id, c.nom+' '+c.prenom])], o.client_id)
     + select('fournisseur_id', [['',''], ...D.fournisseurs.map(c => [c.id, c.nom])], o.fournisseur_id)
-    + field('date_commande', o.date_commande || today(), 'date') + field('statut', o.statut || 'Confirmée')
+    + field('date_commande', o.date_commande || today(), 'date') + select('statut', DROPDOWNS.statut, o.statut || 'Confirmée')
     + '<div id="lignes"></div><button type="button" onclick="ligne()">+ Article</button>'
     + field('remise', o.remise, 'number') + field('frais_transport', o.frais_transport, 'number'), v => {
     const achat = v.type === 'Achat fournisseur';
@@ -148,6 +157,21 @@ function order(id) {
     stock(row, 1); checkStock();
     return save('commandes','lignes_commandes','produits','mouvements_stock');
   });
+  const updateTiers = () => {
+    const achat = $('#dlg select[name="type"]')?.value === 'Achat fournisseur';
+    const client = $('#dlg select[name="client_id"]');
+    const fournisseur = $('#dlg select[name="fournisseur_id"]');
+    if (client) {
+      client.disabled = achat;
+      client.closest('label').style.opacity = achat ? '.45' : '1';
+    }
+    if (fournisseur) {
+      fournisseur.disabled = !achat;
+      fournisseur.closest('label').style.opacity = !achat ? '.45' : '1';
+    }
+  };
+  $('#dlg select[name="type"]')?.addEventListener('change', updateTiers);
+  updateTiers();
   const l = D.lignes_commandes.filter(l => l.commande_id === id); l.length ? l.forEach(ligne) : ligne();
 }
 
@@ -162,7 +186,7 @@ function pay(p, sens) {
   }
 }
 function payment() {
-  form(select('commande_id', cmdOpts()) + field('date_paiement', today(), 'date') + field('montant', '', 'number') + field('mode','Espèces') + field('reference') + field('notes'), v => {
+  form(select('commande_id', cmdOpts()) + field('date_paiement', today(), 'date') + field('montant', '', 'number') + select('mode', DROPDOWNS.mode_paiement, 'Espèces') + field('reference') + field('notes'), v => {
     const o = find('commandes', v.commande_id), f = D.factures.find(f => f.commande_id === o.id);
     if (!o.id || n(v.montant) <= 0) throw Error('Commande et montant obligatoires');
     const p = {id:uid('PAI'), numero:next('paiements','PAY-','numero'), ...v, tiers_type:o.type === 'Vente client' ? 'client':'fournisseur', tiers_id:o.client_id || o.fournisseur_id, facture_ids:f ? f.id : ''};
